@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>مصلح النص العربي — تنظيف النص المنسوخ من PDF وورد</title>
+<title>مصلح النص العربي: تنظيف النص المنسوخ من PDF وورد</title>
 <meta name="description" content="أداة عربية مجانية تعمل داخل المتصفح: تحذف الحروف الخفية والتطويل، توحّد أشكال الحروف، تضبط المسافات وعلامات الترقيم، وتصلح السطور المكسورة في النص المنسوخ من PDF أو وورد. بلا حساب وبلا رفع." />
 <meta name="theme-color" content="#0d7a6f" />
 <meta name="color-scheme" content="light" />
@@ -316,7 +316,7 @@
   </main>
 
   <footer>
-    يعمل بالكامل داخل متصفحك — لا يُرفع أي نص إلى أي سيرفر، ولا كوكيز، ولا حساب.
+    يعمل بالكامل داخل متصفحك: لا يُرفع أي نص إلى أي سيرفر، ولا كوكيز، ولا حساب.
     <span class="sep">·</span> مجاني ومفتوح المصدر
     <span class="sep">·</span> بلا تسجيل
   </footer>
@@ -414,7 +414,7 @@ var ATF = (function () {
 
       body = body.replace(/([،؛؟])(?=[^\s،؛؟!.,:])/g, function (all, p) { e.after++; return p + ' '; });
 
-      body = body.replace(/([.,:!?])(?=[\p{L}])/gu, function (all, p) { e.after++; return p + ' '; });
+      body = body.replace(/([.,:!?])(?=[\u0600-\u06FF])/g, function (all, p) { e.after++; return p + ' '; });
 
       return lead + body;
     });
