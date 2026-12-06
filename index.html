@@ -153,6 +153,14 @@
   .stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:10px;font-variant-numeric:tabular-nums}
   .stats span b{color:var(--ink);font-weight:600}
 
+  .note-warn{
+    display:flex;gap:9px;align-items:flex-start;
+    background:#fff8e6;border:1px solid #f0dfb4;border-radius:12px;
+    padding:10px 11px;margin:2px 0 4px;
+    font-size:12.5px;line-height:1.65;color:#6b5217;
+  }
+  .note-warn svg{flex:0 0 16px;width:16px;height:16px;margin-top:2px;color:#a97c1c}
+
   /* ---------- misc ---------- */
   .toast{
     position:fixed;inset-inline:0;bottom:18px;margin:auto;width:max-content;max-width:90vw;
@@ -248,6 +256,11 @@
           <div class="d">ضم المسافات المتكررة، وحذف المسافة قبل ، ؛ ؟ ! . : وحذفها من نهاية السطور، وإضافة المسافة الناقصة بعد علامة الترقيم.</div>
         </div>
         <label class="sw"><input type="checkbox" data-opt="spacing" checked aria-label="المسافات وعلامات الترقيم" /><span></span></label>
+      </div>
+
+      <div class="note-warn" role="note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5L2.8 20h18.4z"/><path d="M12 10v4.2"/><path d="M12 17.4h.01"/></svg>
+        <span>هذا الخيار يعدّل بنية النص: يوصل الأسطر المكسورة في جمل واحدة. راجع الناتج قبل النشر.</span>
       </div>
 
       <div class="row">
@@ -421,9 +434,15 @@ var ATF = (function () {
     return { text: out.join('\n'), count: e.runs + e.before + e.after + e.trailing, edits: e };
   }
 
-  /* --- 6. hard-wrapped lines --- */
+  /* --- 6. hard-wrapped lines ---
+     A join is only safe when the next line really reads as the rest of the
+     sentence: it starts mid-sentence, the line before it does not end a
+     sentence, that line is not a short stand-alone line, and neither line is
+     a dialogue or list line. A blank line between them always stops a join. */
   var SENT_END = /[.!?؟…؛:]["'”’»)\]]?$/;
   var LIST_START = /^[ \t]*(?:[-*•◦▪‣–—]|\(?\d{1,2}[.)\-]|[٠-٩۰-۹]{1,2}[.)\-]|[\u0621-\u064A]{1,2}[.)])(?:[ \t]+|$)/;
+  var DIALOGUE_START = /^[ \t]*(?:[-–—•*·]|«|»|"|“|”|')/;
+  var CONTINUES = /[،,]$/;
 
   function isHeading(line, next) {
     var t = line.trim();
@@ -433,8 +452,33 @@ var ATF = (function () {
     return next.trim().length > t.length;
   }
 
+  /* A line broken by a page or column measure fills that measure, so the
+     threshold follows the longest line in this text instead of a fixed number. */
+  function wrapThreshold(lines) {
+    var max = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var n = lines[i].trim().length;
+      if (n > max) max = n;
+    }
+    var t = Math.round(max * 0.6);
+    if (t < 25) t = 25;
+    if (t > 60) t = 60;
+    return t;
+  }
+
+  function looksLikeContinuation(next) {
+    var t = next.trim();
+    if (!t) return false;
+    if (DIALOGUE_START.test(t)) return false;
+    if (LIST_START.test(t)) return false;
+    var c = t.charAt(0);
+    if (/[a-z]/.test(c)) return true;
+    return /[\u0621-\u064A]/.test(c);
+  }
+
   function dewrapLines(s) {
     var lines = s.split('\n');
+    var minLen = wrapThreshold(lines);
     var out = [];
     var joins = 0;
     for (var i = 0; i < lines.length; i++) {
@@ -444,7 +488,9 @@ var ATF = (function () {
         if (next === undefined) break;
         if (!cur.trim() || !next.trim()) break;
         if (SENT_END.test(cur.trim())) break;
-        if (LIST_START.test(next)) break;
+        if (DIALOGUE_START.test(cur.trim())) break;
+        if (!looksLikeContinuation(next)) break;
+        if (cur.trim().length < minLen && !CONTINUES.test(cur.trim())) break;
         if (isHeading(cur, next) || isHeading(next, lines[i + 2])) break;
         cur = cur.replace(/[ \t]+$/, '') + ' ' + next.replace(/^[ \t]+/, '');
         i++;
