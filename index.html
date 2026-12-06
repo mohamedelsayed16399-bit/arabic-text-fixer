@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>مصلح النص العربي — تنظيف النص المنسوخ من PDF وورد</title>
+<meta name="description" content="أداة عربية مجانية تعمل داخل المتصفح: تحذف الحروف الخفية والتطويل، توحّد أشكال الحروف، تضبط المسافات وعلامات الترقيم، وتصلح السطور المكسورة في النص المنسوخ من PDF أو وورد. بلا حساب وبلا رفع." />
+<meta name="theme-color" content="#0d7a6f" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230d7a6f'/%3E%3Cpath d='M22 45V19h11a8.5 8.5 0 0 1 0 17h-5' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M33 36l9 9' fill='none' stroke='%23a7f3d0' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --bg:#f4f7f6;
+    --card:#ffffff;
+    --ink:#12211f;
+    --muted:#5d6d6a;
+    --line:#e1e8e6;
+    --line-soft:#eef2f1;
+    --accent:#0d7a6f;
+    --accent-dark:#0a5f57;
+    --accent-soft:#e4f3f0;
+    --ok:#0f7a4f;
+    --ok-soft:#e3f5ec;
+    --radius:18px;
+    --shadow:0 1px 2px rgba(18,33,31,.05), 0 10px 30px -22px rgba(18,33,31,.55);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    background-image:radial-gradient(120% 60% at 100% 0%, #e9f4f1 0%, rgba(233,244,241,0) 60%);
+    color:var(--ink);
+    font-family:"SF Arabic","Segoe UI",Tahoma,"Noto Kufi Arabic","Noto Naskh Arabic","Geeza Pro",system-ui,-apple-system,sans-serif;
+    font-size:16px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:20px 14px 48px}
+
+  /* ---------- header ---------- */
+  .brand{display:flex;align-items:center;gap:11px;margin-bottom:6px}
+  .mark{
+    width:44px;height:44px;flex:0 0 44px;border-radius:13px;
+    background:linear-gradient(160deg,#12897b,#0a5f57);
+    display:grid;place-items:center;
+    box-shadow:0 8px 18px -12px rgba(13,122,111,.9);
+  }
+  .mark svg{width:24px;height:24px;display:block}
+  h1{font-size:clamp(20px,5.6vw,26px);line-height:1.25;margin:0;font-weight:700;letter-spacing:-.2px}
+  .tagline{margin:2px 0 0;font-size:13px;color:var(--muted);line-height:1.5}
+  .lede{
+    margin:14px 0 18px;font-size:14.5px;line-height:1.75;color:#2b3d3a;
+  }
+  .lede b{font-weight:700;color:var(--ink)}
+
+  /* ---------- cards ---------- */
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;box-shadow:var(--shadow);margin-bottom:14px;
+  }
+  .card-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .card-head h2{font-size:14px;margin:0;font-weight:700;letter-spacing:.1px}
+  .card-head .hint{font-size:12px;color:var(--muted);margin-inline-start:auto;font-variant-numeric:tabular-nums}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:0 0 7px}
+
+  /* ---------- textareas ---------- */
+  textarea{
+    width:100%;display:block;border:1px solid var(--line);border-radius:13px;
+    padding:12px;background:#fbfdfc;color:inherit;
+    font-family:inherit;font-size:15px;line-height:2;
+    min-height:168px;resize:vertical;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  textarea::placeholder{color:#93a3a0}
+  textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(13,122,111,.12);background:#fff}
+  #out{background:#fbfdfc}
+
+  /* ---------- toggles ---------- */
+  .row{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-top:1px solid var(--line-soft)}
+  .row:first-of-type{border-top:0;padding-top:2px}
+  .row .txt{flex:1;min-width:0}
+  .row .t{font-size:14.5px;font-weight:600;line-height:1.45}
+  .row .d{font-size:12.5px;color:var(--muted);line-height:1.65;margin-top:3px}
+  .sw{position:relative;flex:0 0 46px;width:46px;height:27px;display:block;margin-top:2px;cursor:pointer}
+  .sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .sw span{
+    position:absolute;inset:0;border-radius:999px;background:#d5dedb;transition:background .18s;
+  }
+  .sw span::after{
+    content:"";position:absolute;top:3px;inset-inline-start:3px;
+    width:21px;height:21px;border-radius:50%;background:#fff;
+    box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .18s;
+  }
+  .sw input:checked + span{background:var(--accent)}
+  .sw input:checked + span::after{transform:translateX(-19px)}
+  .sw input:focus-visible + span{box-shadow:0 0 0 4px rgba(13,122,111,.18)}
+  [dir="rtl"] .sw input:checked + span::after{transform:translateX(-19px)}
+
+  /* ---------- digits segmented ---------- */
+  .field{padding:12px 0 2px;border-top:1px solid var(--line-soft)}
+  .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:var(--line-soft);padding:5px;border-radius:12px;margin-top:8px}
+  .seg button{
+    appearance:none;border:0;background:transparent;border-radius:9px;
+    padding:9px 4px;font:inherit;font-size:12.5px;font-weight:600;line-height:1.3;
+    color:var(--muted);cursor:pointer;transition:background .15s,color .15s;
+  }
+  .seg button[aria-pressed="true"]{background:#fff;color:var(--accent-dark);box-shadow:0 1px 2px rgba(18,33,31,.12)}
+  .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+  /* ---------- buttons ---------- */
+  .btn{
+    appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    border:1px solid transparent;border-radius:14px;padding:0 14px;
+    font:inherit;font-weight:600;cursor:pointer;
+    min-height:52px;transition:transform .08s, box-shadow .15s, background .15s;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn svg{width:19px;height:19px;flex:0 0 19px}
+  .btn-primary{
+    width:100%;font-size:16.5px;color:#fff;
+    background:linear-gradient(180deg,#0f8879,#0a6259);
+    box-shadow:0 12px 26px -16px rgba(10,95,87,.95);
+  }
+  .btn-primary:hover{background:linear-gradient(180deg,#0e9183,#0a6a60)}
+  .btn-ghost{background:#fff;border-color:var(--line);color:var(--ink);font-size:13px;flex-direction:column;gap:5px;padding:10px 4px;min-height:62px;line-height:1.25}
+  .btn-ghost:hover{background:#f7faf9;border-color:#cfdcd9}
+  .btn-ghost:disabled{opacity:.45;cursor:not-allowed}
+  .btn-ghost svg{width:20px;height:20px}
+  .btn-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+
+  /* ---------- report ---------- */
+  .report{margin-bottom:14px}
+  .r-sum{display:flex;align-items:center;gap:9px;margin-bottom:4px}
+  .r-sum .big{font-size:15px;font-weight:700}
+  .chip{background:var(--accent-soft);color:var(--accent-dark);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+  .chip.ok{background:var(--ok-soft);color:var(--ok)}
+  .r{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-top:1px dashed var(--line)}
+  .r:first-of-type{border-top:0}
+  .r .lbl{flex:1;min-width:0;font-size:13.5px;line-height:1.5}
+  .r .lbl small{display:block;color:var(--muted);font-size:12px;line-height:1.55;margin-top:2px}
+  .r .num{flex:0 0 auto;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent-dark);padding-top:1px}
+  .r.zero .num{color:#9aa8a5;font-weight:500}
+  .r.off{opacity:.5}
+  .r.off .num{color:var(--muted);font-weight:500}
+  .clean{
+    display:flex;gap:10px;align-items:flex-start;
+    background:var(--ok-soft);border:1px solid #c8ecda;border-radius:14px;padding:12px;margin-top:4px;
+  }
+  .clean .ico{flex:0 0 22px;width:22px;height:22px;color:var(--ok)}
+  .clean p{margin:0;font-size:13.5px;line-height:1.65;color:#124f38}
+  .clean p b{display:block;font-size:14px;margin-bottom:1px}
+  .stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:10px;font-variant-numeric:tabular-nums}
+  .stats span b{color:var(--ink);font-weight:600}
+
+  /* ---------- misc ---------- */
+  .toast{
+    position:fixed;inset-inline:0;bottom:18px;margin:auto;width:max-content;max-width:90vw;
+    background:#12211f;color:#fff;font-size:13.5px;padding:10px 16px;border-radius:999px;
+    box-shadow:0 12px 30px -14px rgba(0,0,0,.6);opacity:0;transform:translateY(8px);
+    transition:opacity .2s, transform .2s;pointer-events:none;z-index:50;
+  }
+  .toast.show{opacity:1;transform:translateY(0)}
+  footer{text-align:center;font-size:12px;color:var(--muted);line-height:1.8;padding:4px 6px 0}
+  footer .sep{color:#c3cecb;padding:0 6px}
+  .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  @media (min-width:560px){
+    .wrap{padding:28px 22px 56px}
+    .card{padding:18px}
+    textarea{min-height:190px}
+    .seg button{font-size:13.5px}
+    .btn-ghost{font-size:13.5px;min-height:66px}
+    .lede{font-size:15.5px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 4h9l5 5v11H5z" fill="rgba(255,255,255,.14)"/>
+          <path d="M14 4v5h5"/>
+          <path d="M8.5 14.5l2.2 2.2 4.3-4.6" stroke="#a7f3d0"/>
+        </svg>
+      </div>
+      <div>
+        <h1>مصلح النص العربي</h1>
+        <p class="tagline">ينظّف النص المنسوخ من PDF وورد ويجهّزه للنسخ أو النشر</p>
+      </div>
+    </div>
+    <p class="lede">
+      النص المنسوخ من ملفات PDF وورد يطلع غالبًا بحروف خفية، وكلمات مقطوعة، ومسافات مقلوبة، وأرقام مشوّشة.
+      الصق النص هنا، اختر الإصلاحات، واضغط <b>أصلح النص</b>. كل شيء يحدث داخل متصفحك: <b>لا يُرفع نصك إلى أي مكان</b>، ولا يوجد حساب ولا تسجيل.
+    </p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="h-in">
+      <div class="card-head">
+        <span class="dot" aria-hidden="true"></span>
+        <h2 id="h-in">النص الأصلي</h2>
+        <span class="hint" id="inCount">0 حرف</span>
+      </div>
+      <label class="sr" for="in">الصق النص الذي تريد إصلاحه</label>
+      <textarea id="in" dir="auto" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="الصق هنا النص المنسوخ من PDF أو وورد…"></textarea>
+    </section>
+
+    <section class="card" aria-labelledby="h-opt">
+      <div class="card-head">
+        <span class="dot" aria-hidden="true"></span>
+        <h2 id="h-opt">الإصلاحات</h2>
+        <span class="hint">شغّل ما تحتاجه فقط</span>
+      </div>
+
+      <div class="row">
+        <div class="txt">
+          <div class="t">الحروف الخفية وعلامات الاتجاه</div>
+          <div class="d">حذف المحارف غير المرئية التي تسبب مربعات فارغة وقلب ترتيب الكلمات: المحرف اللين، والمسافات الصفرية، وعلامات التحكم في الاتجاه.</div>
+        </div>
+        <label class="sw"><input type="checkbox" data-opt="invisible" checked aria-label="الحروف الخفية وعلامات الاتجاه" /><span></span></label>
+      </div>
+
+      <div class="row">
+        <div class="txt">
+          <div class="t">أشكال العرض والروابط الحرفية</div>
+          <div class="d">توحيد الحروف المرسومة بأشكال العرض القديمة (ﻻ ﻣﺤﻤﺪ) إلى حروفها الأصلية، عبر معيار يونيكود NFKC.</div>
+        </div>
+        <label class="sw"><input type="checkbox" data-opt="nfkc" checked aria-label="أشكال العرض والروابط الحرفية" /><span></span></label>
+      </div>
+
+      <div class="row">
+        <div class="txt">
+          <div class="t">التطويل ـــ</div>
+          <div class="d">حذف حشو التطويل (الكشيدة) الذي يستخدمه وورد لتسوية السطور.</div>
+        </div>
+        <label class="sw"><input type="checkbox" data-opt="tatweel" checked aria-label="التطويل" /><span></span></label>
+      </div>
+
+      <div class="row">
+        <div class="txt">
+          <div class="t">المسافات وعلامات الترقيم</div>
+          <div class="d">ضم المسافات المتكررة، وحذف المسافة قبل ، ؛ ؟ ! . : وحذفها من نهاية السطور، وإضافة المسافة الناقصة بعد علامة الترقيم.</div>
+        </div>
+        <label class="sw"><input type="checkbox" data-opt="spacing" checked aria-label="المسافات وعلامات الترقيم" /><span></span></label>
+      </div>
+
+      <div class="row">
+        <div class="txt">
+          <div class="t">السطور المكسورة</div>
+          <div class="d">السطر الذي لا ينتهي بجملة تامة يُوصل بالسطر التالي، مع ترك عناصر القوائم والعناوين كما هي.</div>
+        </div>
+        <label class="sw"><input type="checkbox" data-opt="dewrap" checked aria-label="السطور المكسورة" /><span></span></label>
+      </div>
+
+      <div class="row">
+        <div class="txt">
+          <div class="t">الأسطر الفارغة</div>
+          <div class="d">تحويل تكرار الأسطر الفارغة إلى فاصل واحد بين الفقرات، وحذف الفارغ من بداية النص ونهايته.</div>
+        </div>
+        <label class="sw"><input type="checkbox" data-opt="blanks" checked aria-label="الأسطر الفارغة" /><span></span></label>
+      </div>
+
+      <div class="field">
+        <div class="t" style="font-size:14.5px;font-weight:600">الأرقام</div>
+        <div class="seg" role="group" aria-label="معالجة الأرقام">
+          <button type="button" data-digits="keep" aria-pressed="true">بدون تحويل</button>
+          <button type="button" data-digits="latin" aria-pressed="false">إلى لاتينية</button>
+          <button type="button" data-digits="arabic" aria-pressed="false">إلى هندية</button>
+        </div>
+        <div class="d" style="font-size:12.5px;color:var(--muted);line-height:1.65;margin-top:7px">«بدون تحويل» يترك الأرقام كما هي، سواء كانت ١٢٣ أو 123.</div>
+      </div>
+    </section>
+
+    <button class="btn btn-primary" id="fix" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 1 0 5 5L21 21l-3 .5-9.7-9.7"/><path d="M4 4l3 3"/><path d="M3.5 9.5L7 8"/><path d="M9.5 3.5L8 7"/></svg>
+      أصلح النص
+    </button>
+
+    <div class="card" style="margin-top:14px" aria-labelledby="h-out">
+      <div class="card-head">
+        <span class="dot" aria-hidden="true" style="background:var(--ok)"></span>
+        <h2 id="h-out">النتيجة</h2>
+        <span class="hint" id="outCount">0 حرف</span>
+      </div>
+      <label class="sr" for="out">النص بعد الإصلاح</label>
+      <textarea id="out" dir="auto" readonly spellcheck="false" placeholder="هنا يظهر النص بعد الإصلاح…"></textarea>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="copy" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3h-6A3.5 3.5 0 0 0 3 6.5v6A2.5 2.5 0 0 0 5.5 15"/></svg>
+          انسخ النتيجة
+        </button>
+        <button class="btn btn-ghost" id="download" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="M8 10.5l4 4 4-4"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></svg>
+          نزّل txt
+        </button>
+        <button class="btn btn-ghost" id="clear" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M6.5 7l.8 11.2A2 2 0 0 0 9.3 20h5.4a2 2 0 0 0 2-1.8L17.5 7"/><path d="M10.5 11v5.5M13.5 11v5.5"/></svg>
+          امسح
+        </button>
+      </div>
+    </div>
+
+    <section class="card report" id="reportCard" aria-labelledby="h-rep" hidden>
+      <div class="card-head">
+        <span class="dot" aria-hidden="true"></span>
+        <h2 id="h-rep">تقرير الإصلاح</h2>
+      </div>
+      <div id="reportBody"></div>
+    </section>
+  </main>
+
+  <footer>
+    يعمل بالكامل داخل متصفحك — لا يُرفع أي نص إلى أي سيرفر، ولا كوكيز، ولا حساب.
+    <span class="sep">·</span> مجاني ومفتوح المصدر
+    <span class="sep">·</span> بلا تسجيل
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ==== ENGINE:START ==== */
+var ATF = (function () {
+  'use strict';
+
+  var INVISIBLE_RE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+  var TATWEEL_RE = /\u0640/g;
+  var AR_INDIC = '٠١٢٣٤٥٦٧٨٩';
+
+  function normalizeNewlines(s) {
+    return String(s).replace(/\r\n?/g, '\n');
+  }
+
+  /* --- 1. invisible / bidi controls --- */
+  function stripInvisible(s) {
+    var n = 0;
+    var text = s.replace(INVISIBLE_RE, function () { n++; return ''; });
+    return { text: text, count: n };
+  }
+
+  /* --- 2. NFKC, with Arabic-Indic digits protected ---
+     NFKC maps ٠-٩ and ۰-۹ onto ASCII digits, which would silently break the
+     "keep digits" option, so digits are parked in the private use area first. */
+  function protectDigits(s) {
+    return s.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, function (ch) {
+      return String.fromCharCode(0xE000 + (ch.charCodeAt(0) - 0x0600));
+    });
+  }
+  function unprotectDigits(s) {
+    return s.replace(/[\uE060-\uE069\uE0F0-\uE0F9]/g, function (ch) {
+      return String.fromCharCode(0x0600 + (ch.charCodeAt(0) - 0xE000));
+    });
+  }
+  function applyNFKC(s) {
+    var count = 0;
+    var chars = Array.from(s);
+    for (var i = 0; i < chars.length; i++) {
+      var ch = chars[i];
+      if (/[\u0660-\u0669\u06F0-\u06F9]/.test(ch)) continue;
+      if (ch.normalize('NFKC') !== ch) count++;
+    }
+    var text = unprotectDigits(protectDigits(s).normalize('NFKC'));
+    return { text: text, count: count };
+  }
+
+  /* --- 3. tatweel --- */
+  function stripTatweel(s) {
+    var n = 0;
+    var text = s.replace(TATWEEL_RE, function () { n++; return ''; });
+    return { text: text, count: n };
+  }
+
+  /* --- 4. digits --- */
+  function convertDigits(s, mode) {
+    var count = 0;
+    if (mode === 'latin') {
+      var t = s.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, function (ch) {
+        count++;
+        var c = ch.charCodeAt(0);
+        return String.fromCharCode(0x30 + (c >= 0x06F0 ? c - 0x06F0 : c - 0x0660));
+      });
+      return { text: t, count: count };
+    }
+    if (mode === 'arabic') {
+      var t2 = s.replace(/[0-9]/g, function (ch) {
+        count++;
+        return AR_INDIC.charAt(+ch);
+      });
+      return { text: t2, count: count };
+    }
+    return { text: s, count: 0 };
+  }
+
+  /* --- 5. spacing & punctuation --- */
+  var SPACE_BEFORE = /[ \t]+([،؛؟!.,:])/;
+  function fixSpacing(s) {
+    var e = { runs: 0, before: 0, after: 0, trailing: 0 };
+    var lines = s.split('\n');
+    var out = lines.map(function (line) {
+      var lead = line.match(/^[ \t]*/)[0];
+      var body = line.slice(lead.length);
+
+      var trimmed = body.replace(/[ \t]+$/, '');
+      if (trimmed !== body) e.trailing++;
+      body = trimmed;
+
+      body = body.replace(/[ \t]{2,}/g, function () { e.runs++; return ' '; });
+
+      body = body.replace(/[ \t]+([،؛؟!.,:])/g, function (all, p) { e.before++; return p; });
+
+      body = body.replace(/([،؛؟])(?=[^\s،؛؟!.,:])/g, function (all, p) { e.after++; return p + ' '; });
+
+      body = body.replace(/([.,:!?])(?=[\p{L}])/gu, function (all, p) { e.after++; return p + ' '; });
+
+      return lead + body;
+    });
+    return { text: out.join('\n'), count: e.runs + e.before + e.after + e.trailing, edits: e };
+  }
+
+  /* --- 6. hard-wrapped lines --- */
+  var SENT_END = /[.!?؟…؛:]["'”’»)\]]?$/;
+  var LIST_START = /^[ \t]*(?:[-*•◦▪‣–—]|\(?\d{1,2}[.)\-]|[٠-٩۰-۹]{1,2}[.)\-]|[\u0621-\u064A]{1,2}[.)])(?:[ \t]+|$)/;
+
+  function isHeading(line, next) {
+    var t = line.trim();
+    if (!t || t.length > 40) return false;
+    if (/[،,؛;:.!?؟…\-–—]$/.test(t)) return false;
+    if (!next || !next.trim()) return false;
+    return next.trim().length > t.length;
+  }
+
+  function dewrapLines(s) {
+    var lines = s.split('\n');
+    var out = [];
+    var joins = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var cur = lines[i];
+      for (;;) {
+        var next = lines[i + 1];
+        if (next === undefined) break;
+        if (!cur.trim() || !next.trim()) break;
+        if (SENT_END.test(cur.trim())) break;
+        if (LIST_START.test(next)) break;
+        if (isHeading(cur, next) || isHeading(next, lines[i + 2])) break;
+        cur = cur.replace(/[ \t]+$/, '') + ' ' + next.replace(/^[ \t]+/, '');
+        i++;
+        joins++;
+      }
+      out.push(cur);
+    }
+    return { text: out.join('\n'), count: joins };
+  }
+
+  /* --- 7. blank lines --- */
+  function collapseBlanks(s) {
+    var count = 0;
+    var text = s.replace(/\n{3,}/g, function (m) {
+      count += m.length - 2;
+      return '\n\n';
+    });
+    text = text.replace(/^\n+/, function (m) { count += m.length; return ''; });
+    text = text.replace(/\n+$/, function (m) { count += m.length; return ''; });
+    return { text: text, count: count };
+  }
+
+  var LABELS = {
+    invisible: 'الحروف الخفية وعلامات الاتجاه',
+    nfkc: 'أشكال العرض والروابط الحرفية',
+    tatweel: 'التطويل',
+    digits: 'الأرقام',
+    spacing: 'المسافات وعلامات الترقيم',
+    dewrap: 'السطور المكسورة',
+    blanks: 'الأسطر الفارغة'
+  };
+
+  var DEFAULTS = {
+    invisible: true,
+    nfkc: true,
+    tatweel: true,
+    digits: 'keep',
+    spacing: true,
+    dewrap: true,
+    blanks: true
+  };
+
+  function fixText(input, options) {
+    var o = {};
+    for (var k in DEFAULTS) o[k] = DEFAULTS[k];
+    if (options) for (var j in options) if (options[j] !== undefined) o[j] = options[j];
+
+    var original = normalizeNewlines(input == null ? '' : input);
+    var text = original;
+    var steps = [];
+    var r;
+
+    r = o.invisible ? stripInvisible(text) : { text: text, count: 0 };
+    text = r.text;
+    steps.push({ key: 'invisible', enabled: !!o.invisible, count: r.count });
+
+    r = o.nfkc ? applyNFKC(text) : { text: text, count: 0 };
+    text = r.text;
+    steps.push({ key: 'nfkc', enabled: !!o.nfkc, count: r.count });
+
+    r = o.tatweel ? stripTatweel(text) : { text: text, count: 0 };
+    text = r.text;
+    steps.push({ key: 'tatweel', enabled: !!o.tatweel, count: r.count });
+
+    var dewrapCount = 0, blankCount = 0, spacingCount = 0, spacingEdits = null;
+    if (o.dewrap) {
+      r = dewrapLines(text); text = r.text; dewrapCount = r.count;
+    }
+    if (o.blanks) {
+      r = collapseBlanks(text); text = r.text; blankCount = r.count;
+    }
+    if (o.spacing) {
+      r = fixSpacing(text); text = r.text; spacingCount = r.count; spacingEdits = r.edits;
+    }
+
+    r = convertDigits(text, o.digits || 'keep');
+    text = r.text;
+    steps.push({ key: 'digits', enabled: (o.digits && o.digits !== 'keep'), count: r.count });
+    steps.push({ key: 'spacing', enabled: !!o.spacing, count: spacingCount });
+    steps.push({ key: 'dewrap', enabled: !!o.dewrap, count: dewrapCount });
+    steps.push({ key: 'blanks', enabled: !!o.blanks, count: blankCount });
+
+    var order = ['invisible', 'nfkc', 'tatweel', 'digits', 'spacing', 'dewrap', 'blanks'];
+    steps.sort(function (a, b) { return order.indexOf(a.key) - order.indexOf(b.key); });
+    steps.forEach(function (s) { s.label = LABELS[s.key]; });
+
+    var total = 0;
+    for (var s = 0; s < steps.length; s++) total += steps[s].count;
+
+    return {
+      text: text,
+      original: original,
+      steps: steps,
+      totalEdits: total,
+      spacingEdits: spacingEdits,
+      changed: text !== original,
+      before: Array.from(original).length,
+      after: Array.from(text).length
+    };
+  }
+
+  return {
+    fixText: fixText,
+    DEFAULTS: DEFAULTS,
+    LABELS: LABELS,
+    _internal: {
+      stripInvisible: stripInvisible, applyNFKC: applyNFKC, stripTatweel: stripTatweel,
+      convertDigits: convertDigits, fixSpacing: fixSpacing, dewrapLines: dewrapLines,
+      collapseBlanks: collapseBlanks, isHeading: isHeading
+    }
+  };
+})();
+if (typeof globalThis !== 'undefined') globalThis.ATF = ATF;
+/* ==== ENGINE:END ==== */
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var inputEl = $('#in');
+  var outEl = $('#out');
+  var inCount = $('#inCount');
+  var outCount = $('#outCount');
+  var reportCard = $('#reportCard');
+  var reportBody = $('#reportBody');
+  var btnFix = $('#fix');
+  var btnCopy = $('#copy');
+  var btnDownload = $('#download');
+  var btnClear = $('#clear');
+  var toastEl = $('#toast');
+  var STORE = 'atf-options-v1';
+
+  var options = {};
+  for (var k in ATF.DEFAULTS) options[k] = ATF.DEFAULTS[k];
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+    for (var sk in options) if (saved[sk] !== undefined) options[sk] = saved[sk];
+  } catch (err) { /* storage unavailable: defaults are fine */ }
+
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(options)); } catch (err) {}
+  }
+
+  function applyOptionsToUI() {
+    var boxes = document.querySelectorAll('input[data-opt]');
+    for (var i = 0; i < boxes.length; i++) {
+      boxes[i].checked = !!options[boxes[i].getAttribute('data-opt')];
+    }
+    var segs = document.querySelectorAll('.seg button');
+    for (var j = 0; j < segs.length; j++) {
+      var on = segs[j].getAttribute('data-digits') === options.digits;
+      segs[j].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  document.addEventListener('change', function (ev) {
+    var el = ev.target;
+    if (el && el.matches && el.matches('input[data-opt]')) {
+      options[el.getAttribute('data-opt')] = el.checked;
+      save();
+    }
+  });
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('.seg button') : null;
+    if (!el) return;
+    options.digits = el.getAttribute('data-digits');
+    save();
+    applyOptionsToUI();
+  });
+
+  var fmt = function (n) { return Number(n).toLocaleString('en-US'); };
+
+  function updateCounts() {
+    var n = Array.from(inputEl.value).length;
+    inCount.textContent = fmt(n) + ' حرف';
+    var m = Array.from(outEl.value).length;
+    outCount.textContent = fmt(m) + ' حرف';
+    btnCopy.disabled = outEl.value.length === 0;
+    btnDownload.disabled = outEl.value.length === 0;
+  }
+
+  function el(tag, cls, text) {
+    var d = document.createElement(tag);
+    if (cls) d.className = cls;
+    if (text != null) d.textContent = text;
+    return d;
+  }
+
+  function plural(n, one, two, many) {
+    if (n === 1) return one;
+    if (n === 2) return two;
+    return many;
+  }
+
+  function detailFor(step, result) {
+    var n = step.count;
+    switch (step.key) {
+      case 'invisible': return plural(n, 'محرف خفي واحد', 'محرفان خفيان', fmt(n) + ' محرف خفي');
+      case 'nfkc': return plural(n, 'حرف واحد', 'حرفان', fmt(n) + ' حرف');
+      case 'tatweel': return plural(n, 'تطويلة واحدة', 'تطويلتان', fmt(n) + ' تطويلة');
+      case 'digits': return plural(n, 'رقم واحد', 'رقمان', fmt(n) + ' رقم');
+      case 'dewrap': return plural(n, 'سطر واحد', 'سطران', fmt(n) + ' سطر');
+      case 'blanks': return plural(n, 'سطر واحد', 'سطران', fmt(n) + ' سطر');
+      case 'spacing': {
+        var e = result.spacingEdits || { runs: 0, before: 0, after: 0, trailing: 0 };
+        var bits = [];
+        if (e.runs) bits.push('مسافات مزدوجة ' + fmt(e.runs));
+        if (e.before) bits.push('مسافة قبل علامة ' + fmt(e.before));
+        if (e.after) bits.push('مسافة ناقصة بعد علامة ' + fmt(e.after));
+        if (e.trailing) bits.push('مسافة في نهاية سطر ' + fmt(e.trailing));
+        return bits.length ? bits.join(' · ') : '';
+      }
+    }
+    return '';
+  }
+
+  function renderReport(result) {
+    reportBody.textContent = '';
+
+    var sum = el('div', 'r-sum');
+    if (result.changed) {
+      sum.appendChild(el('span', 'big', 'تم إصلاح النص'));
+      var chip = el('span', 'chip', fmt(result.totalEdits) + ' ' + plural(result.totalEdits, 'تعديل', 'تعديلان', 'تعديل'));
+      sum.appendChild(chip);
+    } else {
+      sum.appendChild(el('span', 'big', 'لا تغيير'));
+    }
+    reportBody.appendChild(sum);
+
+    var rows = el('div');
+    result.steps.forEach(function (step) {
+      var row = el('div', 'r');
+      if (!step.enabled) row.className = 'r off';
+      else if (step.count === 0) row.className = 'r zero';
+
+      var lbl = el('div', 'lbl');
+      lbl.appendChild(el('span', null, step.label));
+      var det = detailFor(step, result);
+      if (!step.enabled) det = 'معطّل';
+      if (det) lbl.appendChild(el('small', null, det));
+      row.appendChild(lbl);
+
+      var num = el('div', 'num');
+      if (!step.enabled) num.textContent = '—';
+      else if (step.count === 0) num.textContent = 'لا تغيير';
+      else num.textContent = '+' + fmt(step.count);
+      row.appendChild(num);
+      rows.appendChild(row);
+    });
+    reportBody.appendChild(rows);
+
+    if (!result.changed) {
+      var clean = el('div', 'clean');
+      clean.innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6.5L9.5 17 4 11.5"/></svg>';
+      var p = el('p');
+      p.appendChild(el('b', null, 'لا شيء يحتاج إلى إصلاح'));
+      p.appendChild(document.createTextNode('النص نظيف بالفعل: لم نجد حروفًا خفية ولا تطويلًا ولا مسافات زائدة ولا سطورًا مكسورة في ما اخترته من إصلاحات.'));
+      clean.appendChild(p);
+      reportBody.appendChild(clean);
+    }
+
+    var stats = el('div', 'stats');
+    var s1 = el('span');
+    s1.innerHTML = 'الحروف قبل: <b>' + fmt(result.before) + '</b>';
+    var s2 = el('span');
+    s2.innerHTML = 'بعد: <b>' + fmt(result.after) + '</b>';
+    stats.appendChild(s1);
+    stats.appendChild(s2);
+    reportBody.appendChild(stats);
+
+    reportCard.hidden = false;
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+  }
+
+  btnFix.addEventListener('click', function () {
+    var src = inputEl.value;
+    if (!src.trim()) {
+      toast('الصق نصًا أولًا ثم اضغط «أصلح النص»');
+      inputEl.focus();
+      return;
+    }
+    var result = ATF.fixText(src, options);
+    outEl.value = result.text;
+    updateCounts();
+    renderReport(result);
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      reportCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+
+  function copyFallback() {
+    outEl.removeAttribute('readonly');
+    outEl.select();
+    outEl.setSelectionRange(0, outEl.value.length);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    outEl.setAttribute('readonly', 'readonly');
+    window.getSelection().removeAllRanges();
+    return ok;
+  }
+
+  btnCopy.addEventListener('click', function () {
+    var text = outEl.value;
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast('تم نسخ النتيجة');
+      }, function () {
+        toast(copyFallback() ? 'تم نسخ النتيجة' : 'تعذّر النسخ، حدّد النص وانسخه يدويًا');
+      });
+    } else {
+      toast(copyFallback() ? 'تم نسخ النتيجة' : 'تعذّر النسخ، حدّد النص وانسخه يدويًا');
+    }
+  });
+
+  btnDownload.addEventListener('click', function () {
+    var text = outEl.value;
+    if (!text) return;
+    var blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'نص-مصلح.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast('تم تنزيل الملف');
+  });
+
+  btnClear.addEventListener('click', function () {
+    inputEl.value = '';
+    outEl.value = '';
+    reportCard.hidden = true;
+    reportBody.textContent = '';
+    updateCounts();
+    inputEl.focus();
+  });
+
+  inputEl.addEventListener('input', updateCounts);
+
+  applyOptionsToUI();
+  updateCounts();
+})();
+</script>
+</body>
+</html>
